@@ -1,0 +1,12 @@
+.git/
+.dart_tool/
+build/
+.idea/
+.widget_preview/
+android/
+ios/
+linux/
+macos/
+windows/
+test/
+*.log

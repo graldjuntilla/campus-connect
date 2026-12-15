@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../providers/student_provider.dart';
+import '../../domain/entities/student.dart';
+
+final studentDetailProvider =
+    FutureProvider.autoDispose.family<Student, int>((ref, id) async {
+  final cached = ref
+      .read(studentListProvider)
+      .students
+      .where((s) => s.id == id)
+      .firstOrNull;
+  if (cached != null) return cached;
+  return ref.read(studentRepositoryProvider).getStudent(id);
+});
+
+class StudentDetailScreen extends ConsumerWidget {
+  final int studentId;
+  const StudentDetailScreen({super.key, required this.studentId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncStudent = ref.watch(studentDetailProvider(studentId));
+
+    return asyncStudent.when(
+      loading: () => Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (err, _) => Scaffold(
+        appBar: AppBar(title: const Text('Student Details')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(err.toString(), textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => ref.invalidate(studentDetailProvider(studentId)),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      data: (student) => Scaffold(
+        appBar: AppBar(
+          title: Text(student.name),
+          actions: [
+            IconButton(
+              tooltip: 'Edit',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.push('/students/${student.id}/edit'),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Center(
+              child: CircleAvatar(
+                radius: 48,
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                child: Text(
+                  student.name.isNotEmpty ? student.name[0].toUpperCase() : '?',
+                  style: TextStyle(
+                    fontSize: 40,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            _DetailCard(student: student),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailCard extends StatelessWidget {
+  final Student student;
+  const _DetailCard({required this.student});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            _row(context, Icons.person_outline, 'Full Name', student.name),
+            _row(context, Icons.email_outlined, 'Email', student.email),
+            _row(context, Icons.school_outlined, 'Course', student.course),
+            _row(context, Icons.format_list_numbered, 'Year Level',
+                'Year ${student.yearLevel}'),
+            _row(context, Icons.badge_outlined, 'Student Number',
+                student.studentNumber ?? '—'),
+            _row(
+              context,
+              Icons.calendar_today_outlined,
+              'Enrolled',
+              '${student.createdAt.year}-${student.createdAt.month.toString().padLeft(2, "0")}-${student.createdAt.day.toString().padLeft(2, "0")}',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext ctx, IconData icon, String label, String value) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: Theme.of(ctx).colorScheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: Theme.of(ctx)
+                          .textTheme
+                          .labelSmall
+                          ?.copyWith(color: Colors.grey)),
+                  Text(value, style: Theme.of(ctx).textTheme.bodyLarge),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
